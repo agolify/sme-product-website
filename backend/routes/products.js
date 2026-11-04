@@ -5,6 +5,15 @@ const triggerSeoRebuild = require('../utils/seoRebuild');
 
 const router = express.Router();
 
+const validatePromotion = ({ price, salePrice, promotionStartsAt, promotionEndsAt }) => {
+  if (!salePrice) return !promotionStartsAt && !promotionEndsAt;
+  const regular = Number(String(price || '').replace(/[^0-9.]/g, ''));
+  const sale = Number(String(salePrice).replace(/[^0-9.]/g, ''));
+  const start = new Date(promotionStartsAt).getTime();
+  const end = new Date(promotionEndsAt).getTime();
+  return Number.isFinite(regular) && regular > 0 && Number.isFinite(sale) && sale > 0 && sale < regular && Number.isFinite(start) && Number.isFinite(end) && start < end;
+};
+
 // Get all products (public)
 router.get('/', async (req, res) => {
   try {
@@ -52,7 +61,11 @@ router.get('/:id', async (req, res) => {
 // Create product (admin/merchant only)
 router.post('/', auth, requireRole(['admin', 'merchant']), async (req, res) => {
   try {
-    const { title, description, price, image, images, category, condition, stock, featured } = req.body;
+    const { title, description, price, image, images, category, condition, stock, featured, salePrice, promotionStartsAt, promotionEndsAt } = req.body;
+
+    if (!validatePromotion({ price, salePrice, promotionStartsAt, promotionEndsAt })) {
+      return res.status(400).json({ message: 'Promotion requires a sale price below the regular price and a valid start and end time.' });
+    }
 
     const product = new Product({
       title,
@@ -64,6 +77,9 @@ router.post('/', auth, requireRole(['admin', 'merchant']), async (req, res) => {
       condition,
       stock: stock || 0,
       featured: featured || false,
+      salePrice: salePrice || "",
+      promotionStartsAt: promotionStartsAt || null,
+      promotionEndsAt: promotionEndsAt || null,
       createdBy: req.user._id
     });
 
@@ -84,11 +100,21 @@ router.post('/', auth, requireRole(['admin', 'merchant']), async (req, res) => {
 // Update product (admin/merchant only)
 router.put('/:id', auth, requireRole(['admin', 'merchant']), async (req, res) => {
   try {
-    const { title, description, price, image, images, category, condition, stock, featured } = req.body;
+    const { title, description, price, image, images, category, condition, stock, featured, salePrice, promotionStartsAt, promotionEndsAt } = req.body;
 
     const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const nextPromotion = {
+      price: price || product.price,
+      salePrice: salePrice !== undefined ? salePrice : product.salePrice,
+      promotionStartsAt: salePrice === "" ? null : (promotionStartsAt !== undefined ? promotionStartsAt : product.promotionStartsAt),
+      promotionEndsAt: salePrice === "" ? null : (promotionEndsAt !== undefined ? promotionEndsAt : product.promotionEndsAt)
+    };
+    if (!validatePromotion(nextPromotion)) {
+      return res.status(400).json({ message: 'Promotion requires a sale price below the regular price and a valid start and end time.' });
     }
 
     // Update fields
@@ -101,6 +127,9 @@ router.put('/:id', auth, requireRole(['admin', 'merchant']), async (req, res) =>
     product.condition = condition || product.condition;
     product.stock = stock !== undefined ? stock : product.stock;
     product.featured = featured !== undefined ? featured : product.featured;
+    product.salePrice = salePrice !== undefined ? salePrice : product.salePrice;
+    product.promotionStartsAt = salePrice === "" ? null : (promotionStartsAt !== undefined ? (promotionStartsAt || null) : product.promotionStartsAt);
+    product.promotionEndsAt = salePrice === "" ? null : (promotionEndsAt !== undefined ? (promotionEndsAt || null) : product.promotionEndsAt);
 
     await product.save();
     await product.populate('createdBy', 'name email');

@@ -39,6 +39,9 @@ const productSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  salePrice: { type: String, trim: true, default: "" },
+  promotionStartsAt: { type: Date, default: null },
+  promotionEndsAt: { type: Date, default: null },
   featured: {
     type: Boolean,
     default: false
