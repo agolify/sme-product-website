@@ -61,7 +61,8 @@ for (const product of products) {
       itemCondition: `https://schema.org/${itemCondition}`,
     },
   } : null;
-  const content = `<main><nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/products">Products</a> / ${escapeHtml(product.category)}</nav><article><p>${escapeHtml(product.category)} · ${escapeHtml(product.condition || "")}</p><h1>${escapeHtml(product.title)}</h1>${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.title)}" width="640" />` : ""}${product.price ? `<p>KES ${escapeHtml(product.price)}</p>` : ""}<p>${escapeHtml(product.description)}</p><p>Availability: ${product.stock > 0 ? "In stock" : "Contact us to confirm availability"}</p><p><a href="tel:+254114100019">Call Dawa</a> · <a href="https://wa.me/254114100019?text=${encodeURIComponent(`Hi, I'm interested in: ${product.title}`)}">Ask about this product on WhatsApp</a></p></article></main>`;
+  const priceContent = product.price ? `<p>KES ${escapeHtml(product.price)}</p>` : "";
+  const content = `<main><nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/products">Products</a> / ${escapeHtml(product.category)}</nav><article><p>${escapeHtml(product.category)} · ${escapeHtml(product.condition || "")}</p><h1>${escapeHtml(product.title)}</h1>${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.title)}" width="640" />` : ""}${priceContent}<p>${escapeHtml(product.description)}</p><p>Availability: ${product.stock > 0 ? "In stock" : "Contact us to confirm availability"}</p><p><a href="tel:+254114100019">Call Dawa</a> · <a href="https://wa.me/254114100019?text=${encodeURIComponent(`Hi, I'm interested in: ${product.title}`)}">Ask about this product on WhatsApp</a></p></article></main>`;
   const output = path.join(DIST, "product", id, "index.html");
   await mkdir(path.dirname(output), { recursive: true });
   await writeFile(output, makePage({ title, description, url, content, schema }));

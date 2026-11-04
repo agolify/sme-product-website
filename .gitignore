@@ -21,6 +21,7 @@ dist-ssr
 env.example
 backend/.env
 scripts/.env
+inspiration-screen
 
 # Editor directories and files
 .vscode/*
