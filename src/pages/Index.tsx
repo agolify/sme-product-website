@@ -1,17 +1,21 @@
-import { useState, useEffect } from "react";
-import Hero from "@/components/Hero";
-import ProductCard from "@/components/ProductCard";
+import { useEffect, useState } from "react";
+import ProductCard, { type Product } from "@/components/ProductCard";
+import CategoryNavigation from "@/components/CategoryNavigation";
+import PromoProductCarousel from "@/components/PromoProductCarousel";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiClient } from "@/lib/api";
-import { ArrowRight, Smartphone, Building, Cog } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { Product } from "@/components/ProductCard";
 import { setPageMetadata } from "@/lib/seo";
+import { activeSalePrice } from "@/lib/pricing";
+import { useCurrentTime } from "@/hooks/use-current-time";
+import BusinessBannerCarousel from "@/components/BusinessBannerCarousel";
 
 const Index = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const now = useCurrentTime();
 
   useEffect(() => {
     setPageMetadata({
@@ -22,180 +26,69 @@ const Index = () => {
   }, []);
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const data = await apiClient.getProducts();
-        setProducts(data);
-      } catch (error) {
-        console.error("Failed to fetch products:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
+    setLoading(true);
+    setLoadError(false);
+    apiClient.getProducts().then((data) => {
+      if (active) setProducts(data);
+    }).catch((error) => {
+      console.error("Failed to fetch products:", error);
+      if (active) setLoadError(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [retry]);
 
-    fetchProducts();
-  }, []);
-
-  const featuredProducts = products.filter((product) => product.featured);
-
-  const categoryDescriptions: Record<string, string> = {
-    "Coffee Machines": "Professional coffee machines, espresso machines, and grinders",
-    "Coffee & Beverage": "Coffee grinders, beverage equipment, and accessories",
-    "Spare Parts": "Genuine spare parts for coffee and business equipment",
-    Refrigeration: "Commercial refrigerators, freezers, and cooling equipment",
-    "Food Processing": "Food preparation equipment for commercial kitchens",
-    "Baking & Cooking": "Ovens and commercial baking and cooking equipment",
-  };
-  const categories = [...new Set(products.map((product) => product.category))].map((name) => ({
-    name,
-    icon: name.toLowerCase().includes("coffee") ? Smartphone : name === "Refrigeration" ? Building : Cog,
-    description: categoryDescriptions[name] || `Commercial ${name.toLowerCase()} for cafes, restaurants, and businesses`,
-    count: products.filter((product) => product.category === name).length,
-  }));
+  const categories = [...new Set(products.map((product) => product.category))].sort((a, b) => a.localeCompare(b));
+  const saleProducts = products.filter((product) => activeSalePrice(product, now) !== null);
+  const carouselProducts = saleProducts.length ? saleProducts : products.filter((product) => product.featured);
+  const featuredProducts = products.filter((product) => product.featured && !carouselProducts.includes(product)).slice(0, 4);
 
   return (
-    <div className="min-h-screen bg-background">
-      <Hero />
-
-      {/* Categories Section */}
-      <section className="py-16 bg-neutral">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Shop by Category
-            </h2>
-            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Find exactly what you need from our organized categories
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {categories.map((category) => {
-              const Icon = category.icon;
-              return (
-                <Link to={`/category/${category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`} key={category.name} className="block">
-                <Card
-                  className="group hover:shadow-card-hover transition-all duration-300 hover:-translate-y-1 cursor-pointer"
-                >
-                  <CardHeader className="text-center">
-                    <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-primary/20 transition-colors">
-                      <Icon className="h-8 w-8 text-primary" />
-                    </div>
-                    <CardTitle className="text-xl group-hover:text-primary transition-colors">
-                      {category.name}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="text-center">
-                    <p className="text-muted-foreground mb-4">
-                      {category.description}
-                    </p>
-                    <p className="text-sm font-medium text-secondary">
-                      {category.count} {category.count === 1 ? "product" : "products"} currently listed
-                    </p>
-                  </CardContent>
-                </Card>
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="text-center mt-8">
-            <Button variant="outline" size="lg" asChild>
-              <Link to="/products">
-                View All Categories
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Products */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Featured Products
-            </h2>
-            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Hand-picked equipment offering exceptional value
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-8">
+    <main className="min-h-screen bg-background">
+      <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6">
+          <CategoryNavigation categories={categories} />
+          <div className="min-w-0">
             {loading ? (
-              <div className="col-span-full text-center py-8">
-                <div className="text-muted-foreground">
-                  Loading featured products...
-                </div>
-              </div>
+              <section aria-live="polite" className="min-h-[380px] animate-pulse rounded-xl border border-border bg-muted p-6">
+                <div className="h-5 w-40 rounded bg-background" /><div className="mt-3 h-8 w-72 max-w-full rounded bg-background" /><div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3"><div className="h-64 rounded-lg bg-background" /><div className="hidden h-64 rounded-lg bg-background sm:block" /><div className="hidden h-64 rounded-lg bg-background sm:block" /></div>
+                <span className="sr-only">Loading products…</span>
+              </section>
+            ) : loadError ? (
+              <section className="flex min-h-[300px] flex-col items-center justify-center rounded-xl border border-border bg-card p-6 text-center">
+                <h1 className="text-xl font-semibold">Products couldn’t load</h1>
+                <p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p>
+                <Button className="mt-4" onClick={() => setRetry((value) => value + 1)}>Try again</Button>
+              </section>
+            ) : carouselProducts.length ? (
+              <PromoProductCarousel products={carouselProducts} isPromotion={saleProducts.length > 0} />
             ) : (
-              featuredProducts.map((product) => (
-                <ProductCard
-                  key={product._id || product.id}
-                  product={product}
-                />
-              ))
+              <BusinessBannerCarousel />
             )}
           </div>
-
-          <div className="text-center">
-            <Button variant="secondary" size="lg" asChild>
-              <Link to="/products">
-                View All Products
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
-          </div>
         </div>
-      </section>
 
-      {/* Why Choose Us */}
-      <section className="py-16 bg-gradient-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            Why Choose Dawa Coffee Machine & Business Equipment?
-          </h2>
-          <p className="text-xl text-muted-foreground mb-12 max-w-2xl mx-auto">
-            Your trusted partner for quality coffee machines in kenya - giving
-            coffee machines a second life while saving you money
-          </p>
+        {featuredProducts.length > 0 && (
+          <section className="mt-10 sm:mt-14" aria-labelledby="featured-products">
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Selected for you</p><h2 id="featured-products" className="mt-1 text-2xl font-bold">Featured equipment</h2></div>
+              <Button variant="link" asChild><Link to="/products">Browse all products</Link></Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+              {featuredProducts.map((product) => <ProductCard key={product._id || product.id} product={product} />)}
+            </div>
+          </section>
+        )}
 
-          <div className="grid md:grid-cols-4 gap-8">
-            <div className="text-center">
-              <div className="text-3xl font-bold text-primary mb-2">
-                Quality
-              </div>
-              <p className="text-muted-foreground">
-                Every item tested & verified
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-secondary mb-2">
-                Savings
-              </div>
-              <p className="text-muted-foreground">
-                Up to 70% off retail prices
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-accent mb-2">
-                Sustainability
-              </div>
-              <p className="text-muted-foreground">
-                Giving coffee machines a second life
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="text-3xl font-bold text-primary mb-2">Trust</div>
-              <p className="text-muted-foreground">
-                Trusted coffee machines by businesses
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+        <section className="mt-10 grid gap-4 rounded-xl bg-muted p-5 sm:mt-14 sm:grid-cols-3 sm:p-7" aria-label="Shopping with Dawa">
+          <div><p className="font-semibold">Tested equipment</p><p className="mt-1 text-sm text-muted-foreground">Every item is checked before it is listed.</p></div>
+          <div><p className="font-semibold">Expert support</p><p className="mt-1 text-sm text-muted-foreground">Get help choosing equipment for your business.</p></div>
+          <div><p className="font-semibold">Talk to our team</p><p className="mt-1 text-sm text-muted-foreground"><a className="text-primary underline underline-offset-4" href="tel:+254114100019">Call Dawa</a> or message us on WhatsApp.</p></div>
+        </section>
+      </div>
+    </main>
   );
 };
 

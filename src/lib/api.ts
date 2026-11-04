@@ -118,6 +118,9 @@ class ApiClient {
     condition: string;
     stock?: number;
     featured?: boolean;
+    salePrice?: string;
+    promotionStartsAt?: string;
+    promotionEndsAt?: string;
   }) {
     return this.request<{ message: string; product: any }>('/products', {
       method: 'POST',
@@ -135,6 +138,9 @@ class ApiClient {
     condition: string;
     stock: number;
     featured: boolean;
+    salePrice: string;
+    promotionStartsAt: string;
+    promotionEndsAt: string;
   }>) {
     return this.request<{ message: string; product: any }>(`/products/${id}`, {
       method: 'PUT',

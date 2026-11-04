@@ -3,30 +3,49 @@ import { useParams, Link } from "react-router-dom";
 import { apiClient } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageCircle, Phone } from "lucide-react";
 import type { Product } from "@/components/ProductCard";
+import ProductCard from "@/components/ProductCard";
 import { setPageMetadata, siteUrl } from "@/lib/seo";
+import { activeSalePrice, parsePrice } from "@/lib/pricing";
+import { useShopping } from "@/hooks/use-shopping";
+import { Heart, ShoppingCart } from "lucide-react";
+import { useCurrentTime } from "@/hooks/use-current-time";
 
 const ProductDetails = () => {
 	const params = useParams();
 	const [product, setProduct] = useState<Product | null>(null);
 	const [loading, setLoading] = useState(true);
+	const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
 	const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+	const { addToCart, toggleWishlist, isWishlisted } = useShopping();
+	const now = useCurrentTime();
+	const salePrice = product ? activeSalePrice(product, now) : null;
 
 	useEffect(() => {
+		let active = true;
 		const fetchProduct = async () => {
 			if (!params.id) return;
+			setLoading(true);
+			setProduct(null);
+			setRelatedProducts([]);
+			setSelectedImageIndex(0);
 			try {
 				const data = await apiClient.getProduct(params.id);
+				if (!active) return;
 				setProduct(data);
+				apiClient.getProducts().then((items: Product[]) => {
+					if (active) setRelatedProducts(items.filter((item) => item.category === data.category && (item._id || item.id) !== (data._id || data.id)).slice(0, 4));
+				}).catch((error) => console.error("Failed to fetch related products:", error));
 			} catch (error) {
 				console.error('Failed to fetch product:', error);
 			} finally {
-				setLoading(false);
+				if (active) setLoading(false);
 			}
 		};
 
 		fetchProduct();
+		return () => { active = false; };
 	}, [params.id]);
 
 	useEffect(() => {
@@ -39,7 +58,7 @@ const ProductDetails = () => {
 		const path = `/product/${params.id}`;
 		setPageMetadata({ title: `${product.title} | Dawa Coffee Machines Kenya`, description, path, image: product.image });
 
-		const price = Number(String(product.price).replace(/[^0-9.]/g, ""));
+		const price = parsePrice(activeSalePrice(product, now) ?? product.price);
 		const schema = Number.isFinite(price) && price > 0 ? {
 			"@context": "https://schema.org",
 			"@type": "Product",
@@ -67,7 +86,7 @@ const ProductDetails = () => {
 			if (schema) script.textContent = JSON.stringify(schema);
 			else script.remove();
 		}
-	}, [loading, params.id, product]);
+	}, [loading, now, params.id, product]);
 
 	// Get all images (primary + additional)
 	const getAllImages = () => {
@@ -117,14 +136,17 @@ const ProductDetails = () => {
 	}
 
 	return (
-		<div className="max-w-5xl mx-auto py-10 px-4 grid grid-cols-1 lg:grid-cols-2 gap-8">
-			<div className="w-full space-y-4">
+		<main className="min-h-screen bg-background">
+		<div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+			<nav aria-label="Breadcrumb" className="mb-5 text-sm text-muted-foreground"><Link to="/">Home</Link> <span aria-hidden="true">/</span> <Link to="/products">Products</Link> <span aria-hidden="true">/</span> {product.category}</nav>
+			<div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:gap-10">
+			<div className="w-full space-y-3">
 				{/* Main Image Display */}
-				<div className="relative group">
+				<div className="group relative overflow-hidden rounded-xl border border-border bg-muted/40">
 					<img 
 						src={images[selectedImageIndex]} 
 						alt={product.title} 
-						className="w-full aspect-square object-cover rounded-lg border border-border" 
+						className="aspect-square w-full object-contain p-5 sm:p-8"
 					/>
 					
 					{/* Navigation Arrows */}
@@ -133,7 +155,8 @@ const ProductDetails = () => {
 							<Button
 								variant="outline"
 								size="icon"
-								className="absolute left-2 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 hover:bg-white"
+								aria-label="Previous product image"
+								className="absolute left-3 top-1/2 -translate-y-1/2 bg-background/95 shadow-sm"
 								onClick={prevImage}
 							>
 								<ChevronLeft className="h-4 w-4" />
@@ -141,7 +164,8 @@ const ProductDetails = () => {
 							<Button
 								variant="outline"
 								size="icon"
-								className="absolute right-2 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 hover:bg-white"
+								aria-label="Next product image"
+								className="absolute right-3 top-1/2 -translate-y-1/2 bg-background/95 shadow-sm"
 								onClick={nextImage}
 							>
 								<ChevronRight className="h-4 w-4" />
@@ -169,6 +193,8 @@ const ProductDetails = () => {
 										? 'border-primary ring-2 ring-primary/20' 
 										: 'border-border hover:border-primary/50'
 								}`}
+								aria-label={`Show product image ${index + 1}`}
+								aria-pressed={index === selectedImageIndex}
 							>
 								<img 
 									src={img} 
@@ -180,19 +206,24 @@ const ProductDetails = () => {
 					</div>
 				)}
 			</div>
-			<div className="space-y-4">
-				<p className="text-sm text-muted-foreground">{product.category} • {product.condition}</p>
-				<h1 className="text-3xl font-bold">{product.title}</h1>
-				{product.price && <p className="text-2xl font-semibold text-primary">KES {product.price}</p>}
-				<p className="text-base text-foreground whitespace-pre-line">{product.description}</p>
-				<p className="text-sm">In stock: <span className="font-medium">{product.stock ?? 0}</span></p>
-				<div className="flex gap-2 pt-2">
-					<Button asChild variant="ghost"><a href="tel:+254114100019">Call</a></Button>
-					<Button asChild variant="secondary"><a href={`https://wa.me/+254114100019?text=Hi, I'm interested in: ${product.title}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></Button>
-					<Button asChild variant="outline"><Link to="/products">Back</Link></Button>
+			<div className="space-y-5 lg:py-2">
+				<div><p className="text-sm font-medium text-primary">{product.category}</p><p className="mt-1 text-xs text-muted-foreground">Condition: {product.condition}</p></div>
+				<h1 className="text-2xl font-bold leading-tight sm:text-3xl">{product.title}</h1>
+				{product.price && <div><p className="text-2xl font-bold text-primary">KES {salePrice ?? product.price}</p>{salePrice && <p className="mt-1 text-sm text-muted-foreground">Regular price <span className="ml-1 line-through">KES {product.price}</span></p>}</div>}
+				<p className="text-sm text-muted-foreground">{product.stock === 0 ? "Currently unavailable" : product.stock === undefined ? "Ask us to confirm availability" : `${product.stock} in stock`}</p>
+				<div className="border-t border-border pt-4"><h2 className="mb-2 text-sm font-semibold">About this equipment</h2><p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">{product.description}</p></div>
+				<div className="flex flex-wrap gap-2 border-t border-border pt-4">
+					<Button variant={isWishlisted(product._id || product.id || "") ? "secondary" : "outline"} aria-label={isWishlisted(product._id || product.id || "") ? "Remove from wishlist" : "Save to wishlist"} onClick={() => toggleWishlist(product)}><Heart className={`h-4 w-4 ${isWishlisted(product._id || product.id || "") ? "fill-current" : ""}`} /></Button>
+					<Button disabled={product.stock === 0} onClick={() => addToCart(product)}><ShoppingCart className="mr-2 h-4 w-4" />Add to enquiry cart</Button>
+					<Button asChild variant="outline"><a href="tel:+254114100019"><Phone className="mr-2 h-4 w-4" />Call</a></Button>
+					<Button asChild variant="secondary"><a href={`https://wa.me/254114100019?text=${encodeURIComponent(`Hi, I'm interested in: ${product.title}`)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-4 w-4" />WhatsApp</a></Button>
 				</div>
+				<Button asChild variant="link" className="px-0"><Link to="/products">Continue browsing</Link></Button>
 			</div>
+			</div>
+			{relatedProducts.length > 0 && <section className="mt-12" aria-labelledby="related-products-heading"><div className="mb-5"><p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">More to explore</p><h2 id="related-products-heading" className="mt-1 text-2xl font-bold">More in {product.category}</h2></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">{relatedProducts.map((item) => <ProductCard key={item._id || item.id} product={item} />)}</div></section>}
 		</div>
+		</main>
 	);
 };
 

@@ -12,6 +12,9 @@ import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
 import Admin from "./pages/Admin";
 import Category from "./pages/Category";
+import Cart from "./pages/Cart";
+import Wishlist from "./pages/Wishlist";
+import { ShoppingProvider } from "@/store/shopping";
 
 const queryClient = new QueryClient();
 
@@ -20,11 +23,14 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <ShoppingProvider>
       <BrowserRouter>
         <Navbar />
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/products" element={<Products />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/product/:id" element={<ProductDetails />} />
           <Route path="/category/:slug" element={<Category />} />
           <Route path="/admin" element={<Admin />} />
@@ -34,6 +40,7 @@ const App = () => (
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
+      </ShoppingProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );

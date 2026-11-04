@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { apiClient } from "@/lib/api";
 import { setPageMetadata } from "@/lib/seo";
 import type { Product } from "@/components/ProductCard";
+import { parsePrice } from "@/lib/pricing";
 
 
 const UNSPLASH_ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY as string | undefined;
@@ -66,7 +67,33 @@ const emptyDraft: Omit<Product, "id" | "_id"> = {
 	images: [],
 	category: "Coffee & Beverage",
 	condition: "Good",
-	stock: 0
+	stock: 0,
+	salePrice: "",
+	promotionStartsAt: "",
+	promotionEndsAt: "",
+};
+
+const dateForInput = (value?: string) => {
+	if (!value) return "";
+	const date = new Date(value);
+	if (!Number.isFinite(date.getTime())) return "";
+	date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+	return date.toISOString().slice(0, 16);
+};
+
+const prepareDraft = (draft: Omit<Product, "id" | "_id">) => ({
+	...draft,
+	promotionStartsAt: draft.salePrice?.trim() && draft.promotionStartsAt ? new Date(draft.promotionStartsAt).toISOString() : "",
+	promotionEndsAt: draft.salePrice?.trim() && draft.promotionEndsAt ? new Date(draft.promotionEndsAt).toISOString() : "",
+});
+
+const validatePromotion = (draft: Omit<Product, "id" | "_id">) => {
+	if (!draft.salePrice?.trim()) return true;
+	const regular = parsePrice(draft.price);
+	const sale = parsePrice(draft.salePrice);
+	const start = draft.promotionStartsAt ? Date.parse(draft.promotionStartsAt) : NaN;
+	const end = draft.promotionEndsAt ? Date.parse(draft.promotionEndsAt) : NaN;
+	return regular !== null && sale !== null && sale < regular && Number.isFinite(start) && Number.isFinite(end) && start < end;
 };
 
 const Admin = () => {
@@ -83,7 +110,7 @@ const Admin = () => {
 	const [isSearching, setIsSearching] = useState(false);
 	const [localFile, setLocalFile] = useState<File | null>(null);
 	const [localFiles, setLocalFiles] = useState<File[]>([]);
-	const [user, setUser] = useState<any>(null);
+	const [user, setUser] = useState<{ name: string; role: string } | null>(null);
 	
 	// Password change state
 	const [showPasswordDialog, setShowPasswordDialog] = useState(false);
@@ -136,14 +163,18 @@ const Admin = () => {
 			images: p.images || [],
 			category: p.category,
 			condition: p.condition,
-			stock: p.stock ?? 0
+			stock: p.stock ?? 0,
+			salePrice: p.salePrice || "",
+			promotionStartsAt: dateForInput(p.promotionStartsAt),
+			promotionEndsAt: dateForInput(p.promotionEndsAt),
 		});
 	};
 
 	const saveEdit = async () => {
 		if (!editing) return;
+		if (!validatePromotion(draft)) { alert("Enter a sale price below the regular price and valid promotion start and end times, or clear all promotion fields."); return; }
 		try {
-			await apiClient.updateProduct(editing._id || editing.id, draft);
+			await apiClient.updateProduct(editing._id || editing.id, prepareDraft(draft));
 			setEditing(null);
 			setDraft(emptyDraft);
 			refresh();
@@ -153,8 +184,9 @@ const Admin = () => {
 	};
 
 	const addNew = async () => {
+		if (!validatePromotion(draft)) { alert("Enter a sale price below the regular price and valid promotion start and end times, or clear all promotion fields."); return; }
 		try {
-			const response = await apiClient.createProduct(draft);
+			const response = await apiClient.createProduct(prepareDraft(draft));
 			setEditing(response.product);
 			setDraft({ ...draft });
 			refresh();
@@ -426,6 +458,13 @@ const Admin = () => {
 						<Input placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
 						<Textarea placeholder="Description" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
 						<Input placeholder="Price" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+						<div className="border-t pt-4 space-y-3">
+							<h3 className="font-medium">Scheduled promotion (optional)</h3>
+							<Input inputMode="decimal" placeholder="Sale price in KES" aria-label="Sale price in KES" value={draft.salePrice || ""} onChange={(e) => setDraft({ ...draft, salePrice: e.target.value })} />
+							<label className="block text-sm">Promotion starts<input type="datetime-local" className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={draft.promotionStartsAt || ""} onChange={(e) => setDraft({ ...draft, promotionStartsAt: e.target.value })} /></label>
+							<label className="block text-sm">Promotion ends<input type="datetime-local" className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={draft.promotionEndsAt || ""} onChange={(e) => setDraft({ ...draft, promotionEndsAt: e.target.value })} /></label>
+							<p className="text-xs text-muted-foreground">The sale price must be lower than the regular price. The sale appears only between these local times.</p>
+						</div>
 						<Input type="number" placeholder="Amount in stock" value={draft.stock ?? 0}
 							onChange={(e) => setDraft({ ...draft, stock: Number.isNaN(parseInt(e.target.value)) ? 0 : parseInt(e.target.value) })} />
 						<Input placeholder="Image URL" value={draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} />
@@ -481,7 +520,7 @@ const Admin = () => {
 								<SelectItem value="Baking & Cooking">Baking & Cooking</SelectItem>
 							</SelectContent>
 						</Select>
-						<Select value={draft.condition} onValueChange={(v: any) => setDraft({ ...draft, condition: v })}>
+						<Select value={draft.condition} onValueChange={(v) => setDraft({ ...draft, condition: v as Product["condition"] })}>
 							<SelectTrigger><SelectValue placeholder="Condition" /></SelectTrigger>
 							<SelectContent>
 								<SelectItem value="Excellent">Excellent</SelectItem>
@@ -525,6 +564,7 @@ const Admin = () => {
 										<div className="p-3 space-y-1">
 											<p className="font-semibold line-clamp-1">{p.title}</p>
 											<p className="text-sm text-muted-foreground line-clamp-2">{p.description}</p>
+											<p className="text-sm">KES {p.price}{p.salePrice && <span className="ml-2 text-xs text-muted-foreground">Scheduled sale: KES {p.salePrice}</span>}</p>
 											<div className="flex items-center justify-between pt-2">
 												<Button size="sm" onClick={() => startEdit(p)}>Edit</Button>
 												<Button size="sm" variant="destructive" onClick={() => remove(p._id || p.id)}>Delete</Button>

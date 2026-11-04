@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Phone, MessageCircle } from "lucide-react";
+import { Menu, X, Phone, MessageCircle, Heart, ShoppingCart } from "lucide-react";
 import logo from "@/assets/coffee-machines.png";
+import { useShopping } from "@/hooks/use-shopping";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
+  const { wishlist, cart } = useShopping();
 
   const navigation = [
     { name: "Home", href: "/" },
@@ -25,7 +27,7 @@ const Navbar = () => {
             <Link to="/" className="flex items-center">
               <img
                 src={logo}
-                alt="CA Logo"
+                alt="Dawa Coffee Machines"
                 className="ml-2 h-8 w-auto object-contain"
               />
             </Link>
@@ -46,6 +48,8 @@ const Navbar = () => {
                 {item.name}
               </Link>
             ))}
+            <Link to="/wishlist" aria-label={`Wishlist, ${wishlist.length} saved`} className="inline-flex items-center gap-1 px-2 py-2 text-sm hover:text-primary"><Heart className="h-4 w-4" />Saved <span className="rounded-full bg-muted px-1.5 text-xs">{wishlist.length}</span></Link>
+            <Link to="/cart" aria-label={`Enquiry cart, ${cart.length} items`} className="inline-flex items-center gap-1 px-2 py-2 text-sm hover:text-primary"><ShoppingCart className="h-4 w-4" />Enquiry <span className="rounded-full bg-muted px-1.5 text-xs">{cart.length}</span></Link>
             <div className="flex items-center space-x-2">
               <Button variant="ghost" size="sm" asChild>
                 <a href="tel:+254185066399" className="flex items-center">
@@ -69,6 +73,10 @@ const Navbar = () => {
 
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center">
+            <div className="flex items-center gap-1 mr-2">
+              <Button variant="ghost" size="icon" asChild aria-label={`Wishlist, ${wishlist.length} saved`}><Link to="/wishlist"><Heart className="h-5 w-5" /><span className="sr-only">Wishlist {wishlist.length}</span></Link></Button>
+              <Button variant="ghost" size="icon" asChild aria-label={`Enquiry cart, ${cart.length} items`}><Link to="/cart"><ShoppingCart className="h-5 w-5" /><span className="sr-only">Cart {cart.length}</span></Link></Button>
+            </div>
             <Button
               variant="ghost"
               size="sm"
