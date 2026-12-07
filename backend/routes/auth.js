@@ -1,9 +1,23 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { auth } = require('../middleware/auth');
+const { auth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
+const MANAGER_ROLES = ['admin', 'merchant'];
+
+router.get('/manage/users', auth, requireRole(MANAGER_ROLES), async (req, res) => {
+  try {
+    const users = await User.find({ isActive: true, role: { $in: MANAGER_ROLES } })
+      .select('_id name email role')
+      .sort({ name: 1 })
+      .lean();
+    return res.json(users);
+  } catch (error) {
+    console.error('List team members error:', error.message);
+    return res.status(500).json({ message: 'Error fetching team members.' });
+  }
+});
 
 // Generate JWT token
 const generateToken = (userId) => {
@@ -13,7 +27,15 @@ const generateToken = (userId) => {
 // Register admin/merchant (only for initial setup)
 router.post('/register', async (req, res) => {
   try {
+    const setupKey = process.env.ADMIN_SETUP_KEY;
+    if (!setupKey || req.header('x-admin-setup-key') !== setupKey) {
+      return res.status(403).json({ message: 'Account registration is disabled. Use the configured administrator setup procedure.' });
+    }
     const { email, password, name, role } = req.body;
+
+    if (await User.exists({ role: 'admin' })) {
+      return res.status(403).json({ message: 'Administrator setup is already complete.' });
+    }
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -22,7 +44,7 @@ router.post('/register', async (req, res) => {
     }
 
     // Validate role
-    if (!['admin', 'merchant'].includes(role)) {
+    if (role !== 'admin') {
       return res.status(400).json({ message: 'Invalid role' });
     }
 

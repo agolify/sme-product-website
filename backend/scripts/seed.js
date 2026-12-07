@@ -1,116 +1,34 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const User = require('../models/User');
-const Product = require('../models/Product');
 require('dotenv').config();
+const mongoose = require('mongoose');
+const User = require('../models/User');
 
-const seedData = async () => {
-  try {
-    // Connect to MongoDB
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/garissa-lodge');
-    console.log('Connected to MongoDB');
-
-    // Clear existing data
-    await User.deleteMany({});
-    await Product.deleteMany({});
-    console.log('Cleared existing data');
-
-    // Create admin user
-    const adminUser = new User({
-      email: process.env.ADMIN_EMAIL || 'admin@garissa-lodge.com',
-      password: process.env.ADMIN_PASSWORD || 'admin123',
-      name: 'Admin User',
-      role: 'admin'
-    });
-    await adminUser.save();
-    console.log('Created admin user');
-
-    // Create merchant user
-    const merchantUser = new User({
-      email: process.env.MERCHANT_EMAIL || 'merchant@garissa-lodge.com',
-      password: process.env.MERCHANT_PASSWORD || 'merchant123',
-      name: 'Merchant User',
-      role: 'merchant'
-    });
-    await merchantUser.save();
-    console.log('Created merchant user');
-
-    // Create sample products
-    const sampleProducts = [
-      {
-        title: "Crux Coffee Grinder",
-        description: "Professional Crux coffee grinder, perfect for cafes and restaurants. Consistent grind quality.",
-        price: "45,000",
-        image: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=400&h=400&fit=crop",
-        category: "Coffee & Beverage",
-        condition: "Excellent",
-        stock: 3,
-        featured: true,
-        createdBy: adminUser._id
-      },
-      {
-        title: "Wega Commercial Espresso Machine",
-        description: "High-performance Wega commercial espresso machine. Ex-UK quality for professional use.",
-        price: "125,000",
-        image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400&h=400&fit=crop",
-        category: "Coffee & Beverage",
-        condition: "Excellent",
-        stock: 1,
-        featured: true,
-        createdBy: adminUser._id
-      },
-      {
-        title: "Double Deck Pizza Oven",
-        description: "Commercial double deck pizza oven. Perfect for restaurants and pizzerias. Ex-UK import.",
-        price: "185,000",
-        image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400&h=400&fit=crop",
-        category: "Baking & Cooking",
-        condition: "Excellent",
-        stock: 2,
-        featured: true,
-        createdBy: merchantUser._id
-      },
-      {
-        title: "Mazzer Coffee Grinder",
-        description: "Professional Mazzer type coffee grinder with precision grinding capabilities.",
-        price: "52,000",
-        image: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=400&h=400&fit=crop",
-        category: "Coffee & Beverage",
-        condition: "Good",
-        stock: 5,
-        featured: false,
-        createdBy: adminUser._id
-      },
-      {
-        title: "Automatic Espresso Machine (Nespresso Style)",
-        description: "High-quality automatic espresso machine with Nespresso-style functionality.",
-        price: "85,000",
-        image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=400&h=400&fit=crop",
-        category: "Coffee & Beverage",
-        condition: "Excellent",
-        stock: 2,
-        featured: false,
-        createdBy: merchantUser._id
-      }
-    ];
-
-    for (const productData of sampleProducts) {
-      const product = new Product(productData);
-      await product.save();
-    }
-    console.log('Created sample products');
-
-    console.log('Seeding completed successfully!');
-    console.log('\nDefault credentials:');
-    console.log('Admin:', process.env.ADMIN_EMAIL || 'admin@garissa-lodge.com', process.env.ADMIN_PASSWORD || 'admin123');
-    console.log('Merchant:', process.env.MERCHANT_EMAIL || 'merchant@garissa-lodge.com', process.env.MERCHANT_PASSWORD || 'merchant123');
-
-  } catch (error) {
-    console.error('Seeding error:', error);
-  } finally {
-    await mongoose.connection.close();
-    console.log('Database connection closed');
+async function createInitialAdmin() {
+  if (process.argv[2] !== '--create-admin') {
+    throw new Error('This script only creates the first admin account. Run it with --create-admin after setting ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME and MONGODB_URI.');
   }
-};
 
-seedData();
+  const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  const name = String(process.env.ADMIN_NAME || '').trim();
+  if (!process.env.MONGODB_URI || !email || !name || password.length < 12) {
+    throw new Error('Set MONGODB_URI, ADMIN_EMAIL, ADMIN_NAME and an ADMIN_PASSWORD of at least 12 characters. No data was changed.');
+  }
+
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+  const existingAdmin = await User.exists({ role: 'admin' });
+  if (existingAdmin) throw new Error('An admin account already exists. No data was changed.');
+  const existingEmail = await User.exists({ email });
+  if (existingEmail) throw new Error('That email already belongs to an account. No data was changed.');
+
+  await User.create({ email, password, name, role: 'admin' });
+  console.log(`Created initial admin account for ${email}. No products or existing users were changed.`);
+}
+
+createInitialAdmin()
+  .catch((error) => {
+    console.error(error.message || error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await mongoose.disconnect().catch(() => {});
+  });

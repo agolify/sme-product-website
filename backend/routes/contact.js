@@ -1,38 +1,31 @@
 const express = require('express');
-const { Resend } = require('resend');
+const rateLimit = require('express-rate-limit');
+const { validatePublicEnquiry, createPublicEnquiry, notifyEnquiry } = require('../services/enquiryService');
 
 const router = express.Router();
-const resend = new Resend(process.env.RESEND_API_KEY);
+const contactLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false });
 
-router.post('/', async (req, res) => {
-  const { name, email, subject, message } = req.body;
-
-  if (!name || !email || !message) {
-    return res.status(400).json({ message: 'Name, email, and message are required' });
-  }
-
+router.post('/', contactLimit, async (req, res) => {
+  const parsed = validatePublicEnquiry({
+    ...req.body,
+    source: 'contact',
+    idempotencyKey: req.get('Idempotency-Key') || req.body.idempotencyKey,
+  });
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
   try {
-    const data = await resend.emails.send({
-      from: 'Contact Form <onboarding@resend.dev>', // or your verified domain
-      to: process.env.CONTACT_RECEIVER_EMAIL,
-      reply_to: email,
-      subject: `${subject || 'New Contact Message'} from ${name}`,
-      html: `
-        <div style="font-family: Arial, sans-serif; color: #333;">
-          <h2>New Message from ${name}</h2>
-          <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Subject:</strong> ${subject}</p>
-          <p><strong>Message:</strong></p>
-          <p>${message}</p>
-        </div>
-      `,
+    const result = await createPublicEnquiry(parsed.value);
+    if (!result.duplicate) await notifyEnquiry(result.enquiry);
+    return res.status(result.duplicate ? 200 : 201).json({
+      message: 'Message saved successfully. Dawa will follow up shortly.',
+      enquiry: {
+        id: String(result.enquiry._id),
+        status: result.enquiry.status,
+        submittedAt: result.enquiry.createdAt,
+      },
     });
-
-    console.log('Email sent:', data);
-    res.status(200).json({ message: 'Message sent successfully!' });
   } catch (error) {
-    console.error('Error sending email:', error);
-    res.status(500).json({ message: 'Failed to send message', error });
+    console.error('Save contact enquiry error:', error.message);
+    return res.status(500).json({ message: 'Unable to save your message. Please try again or contact Dawa directly.' });
   }
 });
 

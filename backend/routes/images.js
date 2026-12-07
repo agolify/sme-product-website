@@ -6,8 +6,8 @@ const { auth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Test endpoint to list all uploaded images
-router.get('/test/list', async (req, res) => {
+// Administrative inventory endpoint; file identifiers and metadata are not public.
+router.get('/test/list', auth, requireRole(['admin']), async (req, res) => {
   try {
     if (!bucket) {
       return res.status(500).json({ message: 'GridFS bucket not initialized' });
@@ -44,13 +44,22 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024 // 5MB limit
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    if (['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.mimetype)) {
       cb(null, true);
     } else {
       cb(new Error('Only image files are allowed'), false);
     }
   }
 });
+
+const hasSupportedImageSignature = (buffer) => {
+  if (!buffer || buffer.length < 12) return false;
+  const jpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const png = buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const gif = buffer.subarray(0, 6).toString('ascii').startsWith('GIF8');
+  const webp = buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  return jpeg || png || gif || webp;
+};
 
 // Upload image
 router.post('/upload', auth, requireRole(['admin', 'merchant']), upload.single('image'), async (req, res) => {
@@ -65,6 +74,9 @@ router.post('/upload', auth, requireRole(['admin', 'merchant']), upload.single('
 
     if (!req.file) {
       return res.status(400).json({ message: 'No image file provided' });
+    }
+    if (!hasSupportedImageSignature(req.file.buffer)) {
+      return res.status(400).json({ message: 'The uploaded file is not a supported JPEG, PNG, GIF or WebP image.' });
     }
 
     if (!bucket) {
@@ -117,6 +129,7 @@ router.get('/:id', async (req, res) => {
       return res.status(500).json({ message: 'GridFS bucket not initialized' });
     }
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Invalid image identifier' });
     const fileId = new mongoose.Types.ObjectId(req.params.id);
     console.log('Looking for file with ObjectId:', fileId);
     

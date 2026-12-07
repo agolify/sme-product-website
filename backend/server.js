@@ -10,9 +10,30 @@ const authRoutes = require("./routes/auth");
 const productRoutes = require("./routes/products");
 const imageRoutes = require("./routes/images");
 const contactRoutes = require("./routes/contact.js");
+const categoryRoutes = require("./routes/categories.js");
+const siteSettingsRoutes = require("./routes/siteSettings.js");
+const enquiryRoutes = require("./routes/enquiries.js");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const trustProxyHops = process.env.TRUST_PROXY_HOPS;
+if (/^\d+$/.test(trustProxyHops || "")) app.set("trust proxy", Number(trustProxyHops));
+const defaultOrigins =
+  process.env.NODE_ENV === "production"
+    ? [
+        "https://adan-abuya.vercel.app",
+        "https://www.dawacoffeemachienesandaccessories.com",
+      ]
+    : [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8080",
+        "http://172.30.187.169:8080",
+      ];
+const configuredOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Security middleware
 app.use(
@@ -22,18 +43,7 @@ app.use(
 );
 app.use(
   cors({
-    origin:
-      process.env.NODE_ENV === "production"
-        ? [
-            "https://adan-abuya.vercel.app",
-            "https://www.dawacoffeemachienesandaccessories.com",
-          ]
-        : [
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://localhost:8080",
-            "http://172.30.187.169:8080",
-          ],
+    origin: [...new Set([...defaultOrigins, ...configuredOrigins])],
     credentials: true,
   }),
 );
@@ -58,6 +68,9 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/site-settings", siteSettingsRoutes);
+app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/contact", contactRoutes);
 
