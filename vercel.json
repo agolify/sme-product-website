@@ -2,7 +2,11 @@
   "rewrites": [
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/cart", "destination": "/index.html" },
-    { "source": "/wishlist", "destination": "/index.html" }
+    { "source": "/wishlist", "destination": "/index.html" },
+    { "source": "/product/:slug", "destination": "/index.html" },
+    { "source": "/category/:slug", "destination": "/index.html" },
+    { "source": "/categories/:slug", "destination": "/index.html" },
+    { "source": "/categories/:parentSlug/:slug", "destination": "/index.html" }
   ],
   "headers": [
     {
