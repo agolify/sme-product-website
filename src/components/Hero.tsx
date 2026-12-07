@@ -69,7 +69,7 @@ const Hero = () => {
 
               <Button variant="secondary" size="lg" asChild>
                 <a
-                  href="https://wa.me/+254114100019?text=Hi, I'd like to know more about your equipment"
+                  href="https://wa.me/254114100019?text=Hi%2C%20I%27d%20like%20to%20know%20more%20about%20your%20equipment"
                   target="_blank"
                   rel="noopener noreferrer"
                 >

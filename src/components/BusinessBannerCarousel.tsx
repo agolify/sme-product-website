@@ -1,36 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { HomepageSlide } from "@/lib/api";
 
-const slides = [
-  {
-    image: "/banner-design1.jfif",
-    eyebrow: "Equipment for your business",
-    title: "Build your coffee business with the right equipment.",
-    description: "Explore tested coffee machines, genuine parts and commercial kitchen equipment from Dawa.",
-    action: "Explore equipment",
-    href: "/products",
-  },
-  {
-    image: "/banner-design2.jfif",
-    eyebrow: "More than coffee machines",
-    title: "From espresso machines to complete kitchen setups.",
-    description: "Find the equipment your café, restaurant or food business needs in one place.",
-    action: "Browse categories",
-    href: "/products",
-  },
-  {
-    image: "/banner-design3.jfif",
-    eyebrow: "Here to help you choose",
-    title: "Good equipment. Practical advice. Ongoing support.",
-    description: "Talk with the Dawa team about availability, spare parts and the right fit for your business.",
-    action: "Contact Dawa",
-    href: "/contact",
-  },
+const fallbackSlides: HomepageSlide[] = [
+  { image: "/hero/hero1.jfif", eyebrow: "Coffee equipment", title: "Commercial Coffee Machines", description: "Brew more. Serve better.", action: "Browse coffee equipment", href: "/products", enabled: true, sortOrder: 0 },
+  { image: "/hero/hero2.jfif", eyebrow: "Commercial equipment", title: "Commercial Kitchen & Refrigeration Equipment", description: "Keep your business running smoothly.", action: "Browse kitchen equipment", href: "/products", enabled: true, sortOrder: 1 },
+  { image: "/hero/hero3.jfif", eyebrow: "Refurbished equipment", title: "Refurbished Equipment", description: "Smarter investment for your business.", action: "Browse refurbished products", href: "/products?condition=Refurbished", enabled: true, sortOrder: 2 },
 ];
 
-const BusinessBannerCarousel = () => {
+const BusinessBannerCarousel = ({ configuredSlides = [] }: { configuredSlides?: HomepageSlide[] }) => {
+  const enabledSlides = configuredSlides.filter((slide) => slide.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+  const slides = enabledSlides.length ? enabledSlides : fallbackSlides;
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -43,73 +25,55 @@ const BusinessBannerCarousel = () => {
     return () => media.removeEventListener("change", update);
   }, []);
 
+  useEffect(() => { setActiveSlide((current) => Math.min(current, slides.length - 1)); }, [slides.length]);
   useEffect(() => {
-    if (paused || reducedMotion) return;
-    const timer = window.setInterval(() => {
-      setActiveSlide((current) => (current + 1) % slides.length);
-    }, 6000);
+    if (paused || reducedMotion || slides.length < 2) return;
+    const timer = window.setInterval(() => setActiveSlide((current) => (current + 1) % slides.length), 6500);
     return () => window.clearInterval(timer);
-  }, [paused, reducedMotion]);
+  }, [paused, reducedMotion, slides.length]);
 
   const showPrevious = () => setActiveSlide((current) => (current - 1 + slides.length) % slides.length);
   const showNext = () => setActiveSlide((current) => (current + 1) % slides.length);
   const slide = slides[activeSlide];
 
-  return (
-    <section
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="About Dawa Coffee Machines"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
-      }}
-      className="relative isolate flex min-h-[330px] overflow-hidden rounded-xl border border-border bg-[#101b2a] text-white shadow-sm sm:min-h-[380px] lg:min-h-[420px]"
-    >
-      {slides.map((item, index) => (
-        <img
-          key={item.image}
-          src={item.image}
-          alt=""
-          aria-hidden="true"
-          className={`absolute inset-0 -z-20 h-full w-full object-cover object-[64%_center] transition-opacity duration-700 motion-reduce:transition-none ${index === activeSlide ? "opacity-100" : "opacity-0"}`}
-        />
-      ))}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#101b2a]/95 via-[#101b2a]/80 to-[#101b2a]/25" aria-hidden="true" />
-
-      <div className="flex w-full max-w-2xl flex-col items-start justify-center px-6 py-10 sm:px-10 lg:px-14">
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-emerald-300">{slide.eyebrow}</p>
-        <h1 className="max-w-xl text-3xl font-bold leading-tight sm:text-4xl lg:text-[2.75rem]">{slide.title}</h1>
-        <p className="mt-4 max-w-lg text-sm leading-6 text-white/80 sm:text-base">{slide.description}</p>
-        <Button asChild className="mt-6 bg-emerald-600 text-white hover:bg-emerald-700">
-          <Link to={slide.href}>{slide.action}<ArrowRight className="ml-2 h-4 w-4" /></Link>
-        </Button>
+  return <section
+    role="region"
+    aria-roledescription="carousel"
+    aria-label="Dawa Coffee Machines featured equipment"
+    onMouseEnter={() => setPaused(true)}
+    onMouseLeave={() => setPaused(false)}
+    onFocusCapture={() => setPaused(true)}
+    onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}
+    className="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+  >
+    <h1 className="sr-only">{slide.title}</h1>
+    <p className="sr-only">{slide.description}</p>
+    <Link to={slide.href} aria-label={slide.title + ". " + (slide.action || "Browse products")} className="block focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring">
+      <img
+        key={slide.image}
+        src={slide.image}
+        alt=""
+        loading={activeSlide === 0 ? "eager" : "lazy"}
+        fetchPriority={activeSlide === 0 ? "high" : "auto"}
+        decoding="async"
+        className="block h-auto w-full object-contain"
+      />
+    </Link>
+    {slides.length > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-3 py-2 sm:px-4">
+      <Button variant="outline" size="sm" onClick={showPrevious} aria-label="Previous homepage banner"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
+      <div className="flex items-center gap-2" role="group" aria-label="Choose homepage banner">
+        {slides.map((item, index) => <button
+          key={item._id || item.image + "-" + index}
+          type="button"
+          onClick={() => setActiveSlide(index)}
+          aria-label={"Show banner " + (index + 1) + ": " + item.title}
+          aria-current={activeSlide === index ? "true" : undefined}
+          className={"h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " + (activeSlide === index ? "w-7 bg-primary" : "w-2.5 bg-muted-foreground/40 hover:bg-muted-foreground")}
+        />)}
       </div>
-
-      <Button variant="secondary" size="icon" onClick={showPrevious} aria-label="Previous banner" className="absolute left-3 top-1/2 h-10 w-10 -translate-y-1/2 rounded-full bg-background/90 shadow-md">
-        <ChevronLeft className="h-5 w-5" />
-      </Button>
-      <Button variant="secondary" size="icon" onClick={showNext} aria-label="Next banner" className="absolute right-3 top-1/2 h-10 w-10 -translate-y-1/2 rounded-full bg-background/90 shadow-md">
-        <ChevronRight className="h-5 w-5" />
-      </Button>
-
-      <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2" aria-label={`Banner ${activeSlide + 1} of ${slides.length}`}>
-        {slides.map((item, index) => (
-          <button
-            key={item.image}
-            type="button"
-            onClick={() => setActiveSlide(index)}
-            aria-label={`Show banner ${index + 1}`}
-            aria-current={activeSlide === index ? "true" : undefined}
-            className={`h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${activeSlide === index ? "w-7 bg-emerald-400" : "w-2.5 bg-white/60 hover:bg-white"}`}
-          />
-        ))}
-      </div>
-
-    </section>
-  );
+      <Button variant="outline" size="sm" onClick={showNext} aria-label="Next homepage banner">Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
+    </div>}
+  </section>;
 };
 
 export default BusinessBannerCarousel;

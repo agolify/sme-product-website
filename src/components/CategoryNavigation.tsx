@@ -2,15 +2,17 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Menu } from "lucide-react";
 import { categoryPath } from "@/lib/categories";
+import type { CatalogCategory } from "@/lib/api";
 
 interface CategoryNavigationProps {
-  categories: string[];
+  categories: Array<string | CatalogCategory>;
   activeCategory?: string;
   variant?: "all" | "mobile" | "desktop";
 }
 
 const CategoryNavigation = ({ categories, activeCategory, variant = "all" }: CategoryNavigationProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const nameOf = (category: string | CatalogCategory) => typeof category === "string" ? category : category.name;
 
   return (
     <>
@@ -29,7 +31,7 @@ const CategoryNavigation = ({ categories, activeCategory, variant = "all" }: Cat
           <nav id="mobile-category-list" aria-label="Product categories" className="mt-2 rounded-lg border border-border bg-card p-2 shadow-sm">
             <Link className="block rounded-md px-3 py-2 text-sm hover:bg-muted" to="/products" onClick={() => setIsOpen(false)}>All products</Link>
             {categories.map((category) => (
-              <Link key={category} className={`block rounded-md px-3 py-2 text-sm hover:bg-muted ${activeCategory === category ? "font-semibold text-primary" : ""}`} to={categoryPath(category)} onClick={() => setIsOpen(false)}>{category}</Link>
+              <Link key={typeof category === "string" ? category : category._id} className={`block rounded-md px-3 py-2 text-sm hover:bg-muted ${activeCategory === nameOf(category) ? "font-semibold text-primary" : ""}`} to={categoryPath(category)} onClick={() => setIsOpen(false)}>{nameOf(category)}</Link>
             ))}
           </nav>
         )}
@@ -43,8 +45,8 @@ const CategoryNavigation = ({ categories, activeCategory, variant = "all" }: Cat
             <span>All products</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
           </Link>
           {categories.map((category) => (
-            <Link key={category} className={`flex items-center justify-between rounded-md border-t border-border/70 px-2 py-2.5 text-sm hover:bg-muted ${activeCategory === category ? "bg-muted font-semibold text-primary" : ""}`} to={categoryPath(category)}>
-              <span>{category}</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
+            <Link key={typeof category === "string" ? category : category._id} className={`flex items-center justify-between rounded-md border-t border-border/70 px-2 py-2.5 text-sm hover:bg-muted ${activeCategory === nameOf(category) ? "bg-muted font-semibold text-primary" : ""}`} to={categoryPath(category)}>
+              <span>{nameOf(category)}</span><ChevronRight className="h-4 w-4 text-muted-foreground" />
             </Link>
           ))}
         </nav>

@@ -5,6 +5,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { MessageCircle, Phone, Mail, MapPin, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { setPageMetadata } from "@/lib/seo";
+import { apiClient } from "@/lib/api";
+
+const newIdempotencyKey = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 const Contact = () => {
   useEffect(() => {
@@ -16,6 +19,9 @@ const Contact = () => {
     });
   }, []);
   const [loading, setLoading] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -29,50 +35,33 @@ const Contact = () => {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { id, value } = e.target;
+    setError("");
+    setNotice("");
+    setIdempotencyKey(newIdempotencyKey());
     setFormData((prev) => ({ ...prev, [id]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
+    setError("");
+    setNotice("");
 
     try {
-      const res = await fetch(
-        "https://api.dawacoffeemachienesandaccessories.com/api/contact",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: `${formData.firstName} ${formData.lastName}`,
-            email: formData.email,
-            subject: formData.subject,
-            message: `
-            Phone: ${formData.phone || "N/A"}
-            
-            ${formData.message}
-          `,
-          }),
-        },
-      );
-
-      const data = await res.json();
-
-      if (res.ok) {
-        alert("✅ Message sent successfully!");
-        setFormData({
-          firstName: "",
-          lastName: "",
-          email: "",
-          phone: "",
-          subject: "",
-          message: "",
-        });
-      } else {
-        alert(`❌ Failed to send: ${data.message}`);
-      }
+      await apiClient.createEnquiry({
+        name: (formData.firstName + " " + formData.lastName).trim(),
+        email: formData.email || undefined,
+        phone: formData.phone || undefined,
+        subject: formData.subject,
+        message: formData.message,
+        source: "contact",
+      }, idempotencyKey);
+      setNotice("Your enquiry has been saved. The Dawa team will follow up using the contact details you provided.");
+      setFormData({ firstName: "", lastName: "", email: "", phone: "", subject: "", message: "" });
+      setIdempotencyKey(newIdempotencyKey());
     } catch (error) {
-      console.error(error);
-      alert("🚨 Something went wrong. Please try again later.");
+      setError(error instanceof Error ? error.message : "Your enquiry could not be saved. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -111,16 +100,10 @@ const Contact = () => {
                     </div>
                   </div>
                   <Button className="min-h-11 w-full" asChild>
-                    <a href="tel:+254185066399">+254 185 066 399</a>
+                    <a href="tel:+254114100019">+254 114 100 019</a>
                   </Button>
                   <p className="mt-3 text-sm text-muted-foreground">
-                    Alternative:{" "}
-                    <a
-                      className="font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      href="tel:+254720983015"
-                    >
-                      +254 720 983 015
-                    </a>
+                    Call or WhatsApp this number for product enquiries.
                   </p>
                 </section>
 
@@ -147,7 +130,7 @@ const Contact = () => {
                     asChild
                   >
                     <a
-                      href="https://wa.me/254185066399?text=Hi%2C%20I%27d%20like%20to%20inquire%20about%20your%20equipment"
+                      href="https://wa.me/254114100019?text=Hi%2C%20I%27d%20like%20to%20inquire%20about%20your%20equipment"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -159,15 +142,7 @@ const Contact = () => {
                     </a>
                   </Button>
                   <p className="mt-3 text-sm text-muted-foreground">
-                    Alternative:{" "}
-                    <a
-                      className="font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      href="https://wa.me/+254114100019?text=Hi%2C%20I%27d%20like%20to%20inquire%20about%20your%20equipment"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      +254 114 100 019
-                    </a>
+                    Replies are handled by the Dawa team.
                   </p>
                 </section>
               </div>
@@ -259,7 +234,6 @@ const Contact = () => {
                         id="lastName"
                         value={formData.lastName}
                         onChange={handleChange}
-                        required
                       />
                     </div>
                   </div>
@@ -276,7 +250,7 @@ const Contact = () => {
                       type="email"
                       value={formData.email}
                       onChange={handleChange}
-                      required
+                      required={!formData.phone.trim()}
                     />
                   </div>
 
@@ -292,7 +266,9 @@ const Contact = () => {
                       type="tel"
                       value={formData.phone}
                       onChange={handleChange}
+                      required={!formData.email.trim()}
                     />
+                    <p className="mt-1 text-xs text-muted-foreground">Provide an email address or phone number.</p>
                   </div>
 
                   <div>
@@ -326,9 +302,12 @@ const Contact = () => {
                     />
                   </div>
 
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                  {notice && <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
+                  <p className="text-xs leading-5 text-muted-foreground">Submitting saves your message and contact details for Dawa to follow up. Closed enquiries are removed after 90 days.</p>
                   <Button type="submit" disabled={loading} className="w-full">
                     <Mail className="h-4 w-4 mr-2" />
-                    {loading ? "Sending..." : "Send Message"}
+                    {loading ? "Saving..." : "Send enquiry"}
                   </Button>
                 </form>
               </CardContent>
