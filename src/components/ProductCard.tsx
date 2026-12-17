@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MessageCircle, Phone, Eye, Heart, ShoppingCart } from "lucide-react";
+import { MessageCircle, Phone, Heart, ShoppingCart } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useShopping } from "@/hooks/use-shopping";
 import { activeSalePrice, formatKes, productPriceLabel } from "@/lib/pricing";
@@ -46,16 +46,16 @@ const ProductCard = ({ product, compact = true }: ProductCardProps) => {
 
   return (
     <Card className="group relative flex h-full flex-col overflow-hidden border-border bg-card transition-shadow duration-200 hover:shadow-card-hover">
-      <div className="relative aspect-[1.12/1] overflow-hidden bg-muted sm:aspect-square">
+      <div className="relative aspect-[0.88/1] overflow-hidden bg-muted sm:aspect-[0.9/1]">
         <img
           src={product.image}
           alt={product.title}
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-[1.03]"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {salePrice && <Badge variant="destructive" className="absolute left-2 top-2 shadow-sm">Sale</Badge>}
-        <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-background/90 p-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+        <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-background/90 p-2 opacity-0 pointer-events-none transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto">
           <Button variant="secondary" size="icon" className="h-9 w-9 shadow-sm" aria-label={isWishlisted(product._id || product.id || "") ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`} onClick={() => toggleWishlist(product)}>
             <Heart className={`h-4 w-4 ${isWishlisted(product._id || product.id || "") ? "fill-current" : ""}`} />
           </Button>
@@ -82,12 +82,6 @@ const ProductCard = ({ product, compact = true }: ProductCardProps) => {
         {salePrice && <SaleCountdown endsAt={product.promotionEndsAt} now={now} />}
         <p className={`mt-1 text-xs ${unavailable ? "text-destructive" : "text-muted-foreground"}`}>{unavailable ? "Currently unavailable" : product.stock === undefined ? "Ask us to confirm availability" : `${product.stock} in stock`}</p>
         {!compact && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{product.description}</p>}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-1 pt-3">
-          <Link to={productPath(product)} className="inline-flex min-h-9 items-center gap-1 rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Eye className="h-4 w-4" /> View details
-          </Link>
-          <a href={`https://wa.me/254114100019?text=${encodeURIComponent(`Hi, I'm interested in: ${product.title}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-md px-1 text-xs font-medium text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><MessageCircle className="h-4 w-4" />Ask Dawa</a>
-        </div>
       </CardContent>
     </Card>
   );

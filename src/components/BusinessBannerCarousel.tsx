@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { HomepageSlide } from "@/lib/api";
 
 const fallbackSlides: HomepageSlide[] = [
@@ -15,26 +13,17 @@ const BusinessBannerCarousel = ({ configuredSlides = [] }: { configuredSlides?: 
   const slides = enabledSlides.length ? enabledSlides : fallbackSlides;
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const [loadedImage, setLoadedImage] = useState<string | null>(null);
 
   useEffect(() => { setActiveSlide((current) => Math.min(current, slides.length - 1)); }, [slides.length]);
   useEffect(() => {
-    if (paused || reducedMotion || slides.length < 2) return;
+    if (paused || slides.length < 2) return;
     const timer = window.setInterval(() => setActiveSlide((current) => (current + 1) % slides.length), 6500);
     return () => window.clearInterval(timer);
-  }, [paused, reducedMotion, slides.length]);
+  }, [paused, slides.length]);
 
-  const showPrevious = () => setActiveSlide((current) => (current - 1 + slides.length) % slides.length);
-  const showNext = () => setActiveSlide((current) => (current + 1) % slides.length);
   const slide = slides[activeSlide];
+  const imageLoaded = loadedImage === slide.image;
 
   return <section
     role="region"
@@ -48,7 +37,8 @@ const BusinessBannerCarousel = ({ configuredSlides = [] }: { configuredSlides?: 
   >
     <h1 className="sr-only">{slide.title}</h1>
     <p className="sr-only">{slide.description}</p>
-    <Link to={slide.href} aria-label={slide.title + ". " + (slide.action || "Browse products")} className="block focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring">
+    <Link to={slide.href} aria-label={slide.title + ". " + (slide.action || "Browse products")} className="relative block aspect-[16/9] overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring">
+      {!imageLoaded && <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-muted" />}
       <img
         key={slide.image}
         src={slide.image}
@@ -56,23 +46,10 @@ const BusinessBannerCarousel = ({ configuredSlides = [] }: { configuredSlides?: 
         loading={activeSlide === 0 ? "eager" : "lazy"}
         fetchPriority={activeSlide === 0 ? "high" : "auto"}
         decoding="async"
-        className="block h-auto w-full object-contain"
+        onLoad={() => setLoadedImage(slide.image)}
+        className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${imageLoaded ? "opacity-100" : "opacity-0"}`}
       />
     </Link>
-    {slides.length > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-3 py-2 sm:px-4">
-      <Button variant="outline" size="sm" onClick={showPrevious} aria-label="Previous homepage banner"><ChevronLeft className="mr-1 h-4 w-4" />Previous</Button>
-      <div className="flex items-center gap-2" role="group" aria-label="Choose homepage banner">
-        {slides.map((item, index) => <button
-          key={item._id || item.image + "-" + index}
-          type="button"
-          onClick={() => setActiveSlide(index)}
-          aria-label={"Show banner " + (index + 1) + ": " + item.title}
-          aria-current={activeSlide === index ? "true" : undefined}
-          className={"h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " + (activeSlide === index ? "w-7 bg-primary" : "w-2.5 bg-muted-foreground/40 hover:bg-muted-foreground")}
-        />)}
-      </div>
-      <Button variant="outline" size="sm" onClick={showNext} aria-label="Next homepage banner">Next<ChevronRight className="ml-1 h-4 w-4" /></Button>
-    </div>}
   </section>;
 };
 
