@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { setPageMetadata } from "@/lib/seo";
 import { apiClient } from "@/lib/api";
 
-const newIdempotencyKey = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+const newIdempotencyKey = () =>
+  globalThis.crypto?.randomUUID?.() ||
+  Date.now().toString(36) + Math.random().toString(36).slice(2);
 
 const Contact = () => {
   useEffect(() => {
@@ -49,19 +51,35 @@ const Contact = () => {
     setNotice("");
 
     try {
-      await apiClient.createEnquiry({
-        name: (formData.firstName + " " + formData.lastName).trim(),
-        email: formData.email || undefined,
-        phone: formData.phone || undefined,
-        subject: formData.subject,
-        message: formData.message,
-        source: "contact",
-      }, idempotencyKey);
-      setNotice("Your enquiry has been saved. The Dawa team will follow up using the contact details you provided.");
-      setFormData({ firstName: "", lastName: "", email: "", phone: "", subject: "", message: "" });
+      await apiClient.createEnquiry(
+        {
+          name: (formData.firstName + " " + formData.lastName).trim(),
+          email: formData.email || undefined,
+          phone: formData.phone || undefined,
+          subject: formData.subject,
+          message: formData.message,
+          source: "contact",
+        },
+        idempotencyKey,
+      );
+      setNotice(
+        "Your enquiry has been saved. The Dawa team will follow up using the contact details you provided.",
+      );
+      setFormData({
+        firstName: "",
+        lastName: "",
+        email: "",
+        phone: "",
+        subject: "",
+        message: "",
+      });
       setIdempotencyKey(newIdempotencyKey());
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Your enquiry could not be saved. Please try again.");
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Your enquiry could not be saved. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -268,7 +286,9 @@ const Contact = () => {
                       onChange={handleChange}
                       required={!formData.email.trim()}
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">Provide an email address or phone number.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Provide an email address or phone number.
+                    </p>
                   </div>
 
                   <div>
@@ -302,9 +322,23 @@ const Contact = () => {
                     />
                   </div>
 
-                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                  {notice && <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
-                  <p className="text-xs leading-5 text-muted-foreground">Submitting saves your message and contact details for Dawa to follow up. Closed enquiries are removed after 90 days.</p>
+                  {error && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {error}
+                    </p>
+                  )}
+                  {notice && (
+                    <p
+                      role="status"
+                      className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"
+                    >
+                      {notice}
+                    </p>
+                  )}
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    Submitting saves your message and contact details for Dawa
+                    to follow up. Closed enquiries are removed after 90 days.
+                  </p>
                   <Button type="submit" disabled={loading} className="w-full">
                     <Mail className="h-4 w-4 mr-2" />
                     {loading ? "Saving..." : "Send enquiry"}
