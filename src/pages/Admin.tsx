@@ -13,6 +13,7 @@ import AdminCatalogSettings from "@/pages/AdminCatalogSettings";
 import AdminEnquiries from "@/pages/AdminEnquiries";
 import type { CatalogCategory } from "@/lib/api";
 import { Link } from "react-router-dom";
+import { Skeleton } from "@/components/ui/skeleton";
 
 
 const UNSPLASH_ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY as string | undefined;
@@ -653,7 +654,13 @@ const Admin = () => {
 							<label className="w-full text-sm sm:w-52">Record status<Select value={archiveFilter} onValueChange={(value) => { setArchiveFilter(value as "active" | "archived"); setProductPage(1); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Active and hidden</SelectItem><SelectItem value="archived">Archived</SelectItem></SelectContent></Select></label>
 						</div>
 						{loading ? (
-							<div className="text-center py-8">Loading products...</div>
+							<div role="status" aria-label="Loading product records" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+								{Array.from({ length: 6 }, (_, item) => <div key={item} aria-hidden="true" className="overflow-hidden rounded-lg border">
+									<Skeleton className="aspect-square w-full rounded-none" />
+									<div className="space-y-3 p-3"><Skeleton className="h-5 w-4/5" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-8 w-full" /><Skeleton className="h-4 w-1/2" /><div className="flex justify-between pt-2"><Skeleton className="h-8 w-14" /><Skeleton className="h-8 w-16" /><Skeleton className="h-8 w-20" /></div></div>
+								</div>)}
+								<span className="sr-only">Loading product records…</span>
+							</div>
 						) : error ? (
 							<div className="text-center py-8 text-destructive">Error: {error}</div>
 						) : (

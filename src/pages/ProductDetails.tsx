@@ -11,6 +11,7 @@ import { setPageMetadata, siteUrl } from "@/lib/seo";
 import { activeSalePrice, formatKes, parsePrice, productPriceAmount, productPriceLabel } from "@/lib/pricing";
 import { useShopping } from "@/hooks/use-shopping";
 import { useCurrentTime } from "@/hooks/use-current-time";
+import { ProductDetailsSkeleton } from "@/components/ProductSkeletons";
 
 const PHONE = "+254114100019";
 const conditionTone: Record<Product["condition"], string> = {
@@ -96,7 +97,7 @@ const ProductDetails = () => {
   const productId = product?._id || product?.id || "";
   const whatsAppHref = `https://wa.me/${PHONE.replace("+", "")}?text=${encodeURIComponent(`Hi, I'm interested in: ${product?.title || "this product"}${product?.modelNumber ? ` (${product.modelNumber})` : ""}`)}`;
 
-  if (loading) return <div className="mx-auto max-w-3xl px-4 py-12"><Card><CardContent className="p-6"><p role="status">Loading product details…</p></CardContent></Card></div>;
+  if (loading) return <ProductDetailsSkeleton />;
   if (!product) return <div className="mx-auto max-w-3xl px-4 py-12"><Card><CardContent className="space-y-4 p-6"><p className="text-lg">Product not found or no longer available.</p><Button asChild><Link to="/products">Browse current products</Link></Button></CardContent></Card></div>;
 
   return (

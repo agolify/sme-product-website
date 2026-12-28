@@ -8,6 +8,7 @@ import CategoryNavigation from "@/components/CategoryNavigation";
 import { apiClient, type CatalogCategory, type ProductPage } from "@/lib/api";
 import { setPageMetadata } from "@/lib/seo";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { ProductGridSkeleton } from "@/components/ProductSkeletons";
 
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -137,7 +138,7 @@ const Products = () => {
           <CategoryNavigation variant="desktop" categories={categories} />
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"><p aria-live="polite">{loading ? "Searching catalogue…" : `Showing ${products.length} of ${result.total} products`}</p>{searchParams.get("q") && <p>Results for <strong className="font-medium text-foreground">“{searchParams.get("q")}”</strong></p>}</div>
-            {loading ? <div role="status" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="h-64 animate-pulse rounded-lg bg-muted" />)}<span className="sr-only">Loading products…</span></div> : error ? <div className="rounded-lg border border-border p-8 text-center"><p className="font-medium">The catalogue couldn’t load.</p><p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p><Button className="mt-4" onClick={() => setRetry((value) => value + 1)}>Retry</Button></div> : products.length ? <>
+            {loading ? <ProductGridSkeleton /> : error ? <div className="rounded-lg border border-border p-8 text-center"><p className="font-medium">The catalogue couldn’t load.</p><p className="mt-2 text-sm text-muted-foreground">Check your connection and try again.</p><Button className="mt-4" onClick={() => setRetry((value) => value + 1)}>Retry</Button></div> : products.length ? <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-5">{products.map((product) => <ProductCard key={product._id || product.id} product={product} />)}</div>
               {result.pages > 1 && <nav aria-label="Product result pages" className="mt-8 flex items-center justify-center gap-3"><Button variant="outline" disabled={result.page <= 1} onClick={() => goToPage(result.page - 1)}>Previous</Button><span className="text-sm text-muted-foreground">Page {result.page} of {result.pages}</span><Button variant="outline" disabled={result.page >= result.pages} onClick={() => goToPage(result.page + 1)}>Next</Button></nav>}
             </> : <div className="rounded-lg border border-dashed border-border py-12 text-center"><p className="text-lg font-medium">No products match these filters.</p><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Try a different search term, clear a filter or ask Dawa about the item you need.</p><div className="mt-4 flex justify-center gap-2"><Button variant="outline" onClick={clearFilters}>Clear filters</Button><Button asChild><Link to="/contact">Ask Dawa</Link></Button></div></div>}
