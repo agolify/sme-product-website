@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://api.dawacoffeemachienesandaccessories.com/api';
+const API_BASE_URL =  'https://sme-product-website.onrender.com/api';
 
 class ApiClient {
   private baseURL: string;
@@ -40,7 +40,7 @@ class ApiClient {
     }
 
     const response = await fetch(url, config);
-    
+
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: 'Network error' }));
       throw new Error(error.message || 'Request failed');
@@ -59,7 +59,7 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    
+
     this.setToken(response.token);
     return response;
   }
@@ -84,9 +84,9 @@ class ApiClient {
   }
 
   async changeUsername(newName: string, currentPassword: string) {
-    return this.request<{ 
-      message: string; 
-      user: { id: string; email: string; name: string; role: string } 
+    return this.request<{
+      message: string;
+      user: { id: string; email: string; name: string; role: string }
     }>('/auth/change-username', {
       method: 'PUT',
       body: JSON.stringify({ newName, currentPassword }),
@@ -99,7 +99,7 @@ class ApiClient {
     if (params?.category) searchParams.append('category', params.category);
     if (params?.condition) searchParams.append('condition', params.condition);
     if (params?.featured !== undefined) searchParams.append('featured', String(params.featured));
-    
+
     const query = searchParams.toString();
     return this.request<any[]>(`/products${query ? `?${query}` : ''}`);
   }
