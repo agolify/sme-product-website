@@ -180,7 +180,7 @@ const Contact = () => {
                 </div>
                 <div>
                   <h3 className="font-semibold text-foreground">Email</h3>
-                  <p className="text-muted-foreground">Adhappi@gmail.com</p>
+                  <p className="text-muted-foreground">adhappi94@gmail.com</p>
                   <p className="text-sm text-muted-foreground">
                     We'll respond within 24 hours
                   </p>
